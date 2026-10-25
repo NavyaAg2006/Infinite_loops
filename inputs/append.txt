@@ -1,0 +1,18 @@
+CORE TRAFFIC CONTROL RULES:
+
+1. MANDATORY TIME ADVANCE:
+Every turn MUST include advance_time(ticks=3). If changing signals, include both set_signal and advance_time(ticks=3).
+
+2. SIGNAL SWITCH RESTRICTIONS (ZERO INVALID ACTIONS):
+- ONLY call set_signal on an intersection if it is in "SWITCHABLE (elapsed>=3)".
+- If an intersection is "LOCKED (elapsed<3)", NEVER call set_signal on it (calling it causes a MIN_GREEN violation penalty).
+- Valid intersection IDs: ["I1", "I2", "I3"]. Valid phases: ["EW_GREEN", "NS_GREEN"].
+- Do NOT call set_signal if the intersection is already in that phase.
+
+3. BALANCED QUEUE-CLEARING POLICY:
+- Cross-Street Service: When cross streets (N1, S1, N2, N3, S3) have queued vehicles (q > 0) and the intersection is SWITCHABLE, switch it to "NS_GREEN" so they do not starve.
+- Arterial Service: Once cross streets at that intersection are clear (q = 0) and the intersection is SWITCHABLE, switch it back to "EW_GREEN".
+- Ambulance: If an ambulance is present, immediately set its corridor intersections to "EW_GREEN".
+
+4. END-OF-EPISODE FLUSH (Remaining <= 15 ticks):
+When remaining_ticks <= 15, switch all switchable intersections to "EW_GREEN" and call advance_time(ticks=3) until horizon. This flushes all remaining vehicles to exit XE3 for 100% completion rate.

@@ -1,0 +1,11 @@
+# Secrets & Environments
+.env
+.venv/
+env/
+
+# Python Cache
+__pycache__/
+.pytest_cache/
+
+# Build & OS Artifacts
+.DS_Store

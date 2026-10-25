@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowState: Benchmark Traffic Network Visualizer</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: rgba(18, 25, 41, 0.9);
+      --card-border: rgba(56, 189, 248, 0.18);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-glow: rgba(56, 189, 248, 0.4);
+      --accent: #818cf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+      --road: #1e293b;
+      --road-border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 10%, #172554, var(--bg) 75%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    header {
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--card-border);
+      backdrop-filter: blur(14px);
+      background: rgba(9, 13, 22, 0.8);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 0 16px var(--primary-glow);
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    select,
+    input[type="number"],
+    button {
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    select:focus,
+    input[type="number"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 8px var(--primary-glow);
+    }
+
+    input[type="number"] {
+      width: 65px;
+      text-align: center;
+    }
+
+    button:hover {
+      background: var(--primary);
+      color: #000;
+      box-shadow: 0 0 14px var(--primary-glow);
+    }
+
+    button.active {
+      background: var(--primary);
+      color: #000;
+      font-weight: 600;
+    }
+
+    .btn-action {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: var(--card-border);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover {
+      background: var(--red);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.6);
+    }
+
+    .btn-emergency {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.3), rgba(239, 68, 68, 0.15));
+      border: 1px solid #ef4444;
+      color: #fff;
+      font-weight: 700;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+      animation: alertPulse 2s infinite;
+    }
+
+    @keyframes alertPulse {
+
+      0%,
+      100% {
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.3);
+      }
+
+      50% {
+        box-shadow: 0 0 18px rgba(239, 68, 68, 0.8);
+      }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+        border-color: rgba(56, 189, 248, 0.6);
+      }
+      50% {
+        box-shadow: 0 0 22px rgba(129, 140, 248, 0.9);
+        border-color: rgba(129, 140, 248, 0.9);
+      }
+    }
+
+    @keyframes spinRing {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .spin-ring {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(56, 189, 248, 0.3);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spinRing 0.8s linear infinite;
+    }
+
+    .mode-banner {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.7);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 6px 24px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 16px;
+      padding: 16px 24px;
+      max-width: 1750px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .canvas-container {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .canvas-toolbar {
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(15, 23, 42, 0.6);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    canvas {
+      flex: 1;
+      width: 100%;
+      height: 610px;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .canvas-legend {
+      padding: 10px 18px;
+      display: flex;
+      gap: 18px;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(15, 23, 42, 0.4);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(10px);
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--primary);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+
+    .metric-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .reward-breakdown {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .reward-bar-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .reward-bar-label {
+      width: 75px;
+      color: var(--text-muted);
+    }
+
+    .reward-bar-bg {
+      flex: 1;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .reward-bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 3px;
+      transition: width 0.3s ease;
+    }
+
+    .timeline-container {
+      margin-top: 8px;
+    }
+
+    .timeline-slider {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .signals-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .signal-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .log-stream {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      max-height: 180px;
+      overflow-y: auto;
+      background: rgba(10, 15, 28, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .log-entry {
+      margin-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      padding-bottom: 2px;
+    }
+
+    .log-step {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .log-tool {
+      color: #a78bfa;
+    }
+
+    .log-emergency {
+      color: #ef4444;
+      font-weight: 700;
+    }
+
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .badge-diff-easy {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .badge-diff-med {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--yellow);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .badge-diff-hard {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .emergency-status-box {
+      border: 1px solid #ef4444;
+      background: rgba(239, 68, 68, 0.12);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 10px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-logo">⚡</div>
+      <div>
+        <div class="brand-title">FlowState Benchmark Visualizer</div>
+        <div class="brand-subtitle">3-Intersection Coordinated Urban Micro-Simulator</div>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <!-- Scenario Selector -->
+      <div class="control-item">
+        <label for="scenarioSelect">Scenario:</label>
+        <select id="scenarioSelect" onchange="onScenarioChange(this.value)">
+          <option value="light_flow" selected>1. light_flow (DEMO - 60 ticks)</option>
+          <option value="rush_hour">2. rush_hour (Peak Waves - 80 ticks)</option>
+          <option value="bottleneck">3. bottleneck (R23 Cap 3 - 80 ticks)</option>
+          <option value="emergency_route">4. emergency_route (Ambulance - 80 ticks)</option>
+          <option value="starvation_trap">5. starvation_trap (Fairness - 80 ticks)</option>
+          <option value="network_recovery">6. network_recovery (Incident - 100 ticks)</option>
+        </select>
+        <span id="diffBadge" class="badge badge-diff-easy">EASY</span>
+      </div>
+
+      <!-- Seed Selector -->
+      <div class="control-item">
+        <label for="seedInput">Seed:</label>
+        <input type="number" id="seedInput" value="0" min="0" max="9999" onchange="onSeedChange(this.value)">
+        <button class="btn-action" title="Randomize Seed" onclick="randomizeSeed()">🎲</button>
+      </div>
+
+      <!-- Agent Mode Selector -->
+      <div class="control-item">
+        <label for="modeSelect" title="Who is controlling the traffic signals">Agent Mode:</label>
+        <select id="modeSelect" onchange="onModeChange(this.value)">
+          <option value="gpt_luna_replay" selected>📜 Replay: GPT-Luna Run Log (Preloaded Benchmark)</option>
+          <option value="agent">🧠 Live Agent Mode (Dynamic .env Model)</option>
+          <option value="oracle">🤖 Coordinated Oracle</option>
+          <option value="manual">🕹️ Manual Interactive (You Control)</option>
+          <option value="noop">😴 Fixed Timer / No-Op (Greedy Fail)</option>
+          <option value="custom_log">📂 Load Custom .jsonl File...</option>
+        </select>
+      </div>
+
+      <input type="file" id="fileInput" accept=".jsonl,.json" style="display:none" onchange="handleFileSelect(event)">
+    </div>
+  </header>
+
+  <!-- Explanatory Mode Banner -->
+  <div class="mode-banner">
+    <span style="font-weight:700; color:var(--primary);">CURRENT MODE:</span>
+    <span id="modeDescText">📜 <b>Replay: GPT-Luna Run Log:</b> Replaying real verified evaluation actions from the live GPT-Luna model run on the selected scenario.</span>
+  </div>
+
+  <main>
+    <div class="canvas-container">
+      <div class="canvas-toolbar">
+        <div class="controls-group">
+          <button id="playBtn" class="active" onclick="togglePlay()">⏸ Pause</button>
+          <button onclick="stepForward()">⏭ Step</button>
+          <button onclick="resetSim()">↺ Reset</button>
+          <span style="font-size: 11px; color: var(--text-muted); margin-left: 8px;">Speed:</span>
+          <button id="spd1" class="active" onclick="setSpeed(1)">1x</button>
+          <button id="spd2" onclick="setSpeed(2)">2x</button>
+          <button id="spd5" onclick="setSpeed(5)">5x</button>
+          <button id="spd10" onclick="setSpeed(10)">10x</button>
+          <button id="btnSyncLive" class="btn-action" style="background:linear-gradient(135deg, #0284c7, #6366f1); color:#fff; font-weight:700; border:none; margin-left:6px; display:none;" onclick="startFullLiveAgentRun()" title="Run full episode in backend with .env model and auto-replay">⚡ Run Agent</button>
+        </div>
+
+        <div class="controls-group">
+          <!-- Live Thinking Indicator -->
+          <div id="liveThinkingIndicator" style="display:none; align-items:center; gap:8px; background:linear-gradient(135deg, rgba(56,189,248,0.2), rgba(99,102,241,0.2)); border:1px solid rgba(56,189,248,0.5); border-radius:8px; padding:4px 12px; font-size:11px; font-weight:700; color:#38bdf8; animation:pulseGlow 1.5s infinite;">
+            <span class="spin-ring"></span>
+            <span id="thinkingText">🧠 Model is thinking on the spot...</span>
+          </div>
+
+          <!-- Manual Event Injections for Live Demo -->
+          <button class="btn-emergency" onclick="injectAmbulance()">🚨 Dispatch Ambulance</button>
+          <button class="btn-danger" onclick="triggerIncident()">💥 Toggle R12 Incident</button>
+          <span id="clockText"
+            style="font-size: 13px; font-weight: 700; color: var(--primary); margin-left: 10px;">Tick: 0 / 60</span>
+        </div>
+      </div>
+
+      <canvas id="trafficCanvas"></canvas>
+
+      <div class="canvas-legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#38bdf8;"></div> Passenger Car
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#ef4444; box-shadow: 0 0 10px #ef4444;"></div> <b>🚨 Priority
+            Ambulance (Strobe Beacon)</b>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#22c55e;"></div> Green Phase
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#ef4444;"></div> Red Stop Line
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#f59e0b;"></div> Lost-Time Clearance (ALL_RED)
+        </div>
+        <div class="legend-item" style="color:#f59e0b;">
+          <div class="legend-dot" style="background:#f59e0b;"></div> ⚠️ Bottleneck R23 (Cap 3–4)
+        </div>
+        <div class="legend-item" style="margin-left: auto;">💡 Click intersections I1, I2, I3 anytime to toggle signal
+          phase</div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <!-- Live Metrics Card -->
+      <div class="card">
+        <div class="card-title">
+          <span>Benchmark Telemetry</span>
+          <span id="termBadge" class="badge"
+            style="background:rgba(56,189,248,0.15); color:var(--primary);">RUNNING</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div id="mReward" class="metric-val" style="color: #4ade80;">1.000</div>
+            <div class="metric-label">Reward Score</div>
+          </div>
+          <div class="metric-box">
+            <div id="mCompleted" class="metric-val">0</div>
+            <div class="metric-label">Vehicles Arrived</div>
+          </div>
+          <div class="metric-box">
+            <div id="mQueued" class="metric-val" style="color: #f59e0b;">0</div>
+            <div class="metric-label">Queued Cars</div>
+          </div>
+          <div class="metric-box">
+            <div id="mMaxWait" class="metric-val">0s</div>
+            <div class="metric-label">Max Wait Time</div>
+          </div>
+        </div>
+
+        <!-- Emergency Status Box -->
+        <div id="emStatusBox" class="emergency-status-box">
+          <div style="font-size: 20px;">🚨</div>
+          <div>
+            <div style="font-size: 11px; font-weight: 700; color: #ef4444;">AMBULANCE ON ROUTE</div>
+            <div id="emStatusText" style="font-size: 10px; color: var(--text-muted);">Current: W1 → Approaching I1</div>
+          </div>
+        </div>
+
+        <div class="reward-breakdown">
+          <div class="reward-bar-container">
+            <span class="reward-bar-label">Delay:</span>
+            <div class="reward-bar-bg">
+              <div id="barDelay" class="reward-bar-fill" style="width: 100%;"></div>
+            </div>
+            <span id="valDelay" style="font-size:10px; width:28px;">1.00</span>
+          </div>
+          <div class="reward-bar-container">
+            <span class="reward-bar-label">Queue Area:</span>
+            <div class="reward-bar-bg">
+              <div id="barQueue" class="reward-bar-fill" style="width: 100%;"></div>
+            </div>
+            <span id="valQueue" style="font-size:10px; width:28px;">1.00</span>
+          </div>
+          <div class="reward-bar-container">
+            <span class="reward-bar-label">Completion:</span>
+            <div class="reward-bar-bg">
+              <div id="barComp" class="reward-bar-fill" style="width: 100%;"></div>
+            </div>
+            <span id="valComp" style="font-size:10px; width:28px;">1.00</span>
+          </div>
+          <div class="reward-bar-container">
+            <span class="reward-bar-label">Fairness:</span>
+            <div class="reward-bar-bg">
+              <div id="barFair" class="reward-bar-fill" style="width: 100%;"></div>
+            </div>
+            <span id="valFair" style="font-size:10px; width:28px;">1.00</span>
+          </div>
+        </div>
+
+        <div class="timeline-container">
+          <div
+            style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:4px;">
+            <span>Horizon Progress</span>
+            <span id="tickProgress">0 / 60</span>
+          </div>
+          <input type="range" id="timeSlider" class="timeline-slider" min="0" max="60" value="0"
+            oninput="onSeek(this.value)">
+        </div>
+      </div>
+
+      <!-- Signal Phases Card -->
+      <div class="card">
+        <div class="card-title">
+          <span>Signal Coordination</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Cycle Split</span>
+        </div>
+        <div class="signals-list">
+          <div class="signal-item">
+            <span style="font-weight: 600;">[I1] West Gate</span>
+            <span id="phaseI1" style="color: var(--green); font-weight: 700;">EW_GREEN (8s)</span>
+          </div>
+          <div class="signal-item">
+            <span style="font-weight: 600;">[I2] Bottleneck Inflow</span>
+            <span id="phaseI2" style="color: var(--green); font-weight: 700;">EW_GREEN (8s)</span>
+          </div>
+          <div class="signal-item">
+            <span style="font-weight: 600;">[I3] Hospital Exit Gate</span>
+            <span id="phaseI3" style="color: var(--green); font-weight: 700;">EW_GREEN (8s)</span>
+          </div>
+        </div>
+
+        <div style="margin-top: 10px; display:flex; align-items:center; justify-content:space-between; font-size:11px;">
+          <span style="color:var(--text-muted);">Cycle Duration:</span>
+          <input type="range" min="4" max="14" value="8" style="width: 140px; accent-color: var(--primary);"
+            oninput="setCycleDuration(this.value)">
+          <span id="cycleVal" style="font-weight:700;">8 ticks</span>
+        </div>
+      </div>
+
+      <!-- Live Agent Reasoning Card -->
+      <div id="reasoningCard" class="card" style="display:none; border-left:3px solid #38bdf8;">
+        <div class="card-title" style="color:#38bdf8;">
+          <span>🧠 Live Model Reasoning</span>
+          <span id="modelTagBadge" class="badge" style="background:rgba(56,189,248,0.15); color:var(--primary); font-size:10px;">.env</span>
+        </div>
+        <div id="reasoningContent" style="font-size:11px; line-height:1.5; color:#cbd5e1; font-style:italic; max-height:120px; overflow-y:auto; word-break:break-word; white-space:pre-wrap;">
+          Awaiting first decision cycle... Click '▶ Run Agent' or '⚡ Step Agent'.
+        </div>
+      </div>
+
+      <!-- Action & Event Log Card -->
+      <div class="card" style="flex: 1; display: flex; flex-direction: column;">
+        <div class="card-title">
+          <span>Decision & Verifier Audit</span>
+          <button style="font-size: 10px; padding: 2px 6px;" onclick="clearLogs()">Clear</button>
+        </div>
+        <div class="log-stream" id="logStream">
+          <div class="log-entry"><span class="log-step">[Engine]</span> Scenario initialized: <b>light_flow</b> (Seed 0)
+          </div>
+          <div class="log-entry"><span class="log-step">[Verifier]</span> Calibrated baseline gate: Oracle 1.00 PASS,
+            No-Op 0.00 PASS</div>
+          <div class="log-entry"><span class="log-step">[Mode]</span> <b>Coordinated Oracle</b> agent ready.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+    <script>
+    // --- Simulator Engine & Configuration ---
+    const canvas = document.getElementById("trafficCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let isPlaying = true;
+    let simSpeed = 1;
+    let tick = 0;
+    let currentTask = "light_flow";
+    let currentSeed = 0;
+    let currentMode = "gpt_luna_replay";
+    let horizon = 60;
+    let cycleDuration = 8;
+    let incidentActive = false;
+    let lastTime = 0;
+    let tickAccumulator = 0;
+
+    const EMBEDDED_TRAJECTORIES = { "light_flow": [[{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 4 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 4 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 4 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }], [{ "tool": "advance_time", "args": { "ticks": 1 } }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "NS_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "NS_GREEN" } }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }], [{ "tool": "advance_time", "args": { "ticks": 1 } }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 1 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "NS_GREEN" } }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 3 } }], [{ "tool": "get_traffic_state", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 3 } }]], "rush_hour": [[{ "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }]], "bottleneck": [[{ "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }]], "emergency_route": [[{ "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }]], "starvation_trap": [[{ "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }]], "network_recovery": [[{ "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "EW_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I1", "phase": "NS_GREEN" } }, { "tool": "set_signal", "args": { "intersection_id": "I2", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }], [{ "tool": "set_signal", "args": { "intersection_id": "I3", "phase": "EW_GREEN" } }, { "tool": "advance_time", "args": { "ticks": 2 } }, { "tool": "get_traffic_state", "args": {} }, { "tool": "inspect_emergency_route", "args": {} }]] };
+
+    const EMBEDDED_ARRIVALS = {"light_flow": [{"id": "v_001", "tick": 2, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_002", "tick": 4, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_003", "tick": 5, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_004", "tick": 5, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_005", "tick": 6, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_006", "tick": 7, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_007", "tick": 8, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_008", "tick": 9, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_009", "tick": 9, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_010", "tick": 11, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_011", "tick": 12, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_012", "tick": 12, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_013", "tick": 14, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_014", "tick": 14, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_015", "tick": 15, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_016", "tick": 17, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_017", "tick": 17, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_018", "tick": 19, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_019", "tick": 20, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_020", "tick": 21, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_021", "tick": 22, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_022", "tick": 22, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_023", "tick": 23, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_024", "tick": 24, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_025", "tick": 24, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_026", "tick": 25, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_027", "tick": 25, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_028", "tick": 28, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_029", "tick": 29, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_030", "tick": 32, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_031", "tick": 34, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_032", "tick": 34, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_033", "tick": 35, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_034", "tick": 36, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_035", "tick": 39, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_036", "tick": 40, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_037", "tick": 40, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_038", "tick": 42, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_039", "tick": 42, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_040", "tick": 44, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_041", "tick": 45, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_042", "tick": 45, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_043", "tick": 46, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_044", "tick": 47, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_045", "tick": 49, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_046", "tick": 51, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_047", "tick": 53, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_048", "tick": 54, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_049", "tick": 55, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_050", "tick": 56, "route": ["N1", "XS1"], "isEmergency": false}], "rush_hour": [{"id": "v_001", "tick": 2, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_002", "tick": 3, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_003", "tick": 4, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_004", "tick": 4, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_005", "tick": 5, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_006", "tick": 6, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_007", "tick": 8, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_008", "tick": 9, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_009", "tick": 10, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_010", "tick": 11, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_011", "tick": 12, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_012", "tick": 14, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_013", "tick": 16, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_014", "tick": 17, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_015", "tick": 18, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_016", "tick": 19, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_017", "tick": 21, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_018", "tick": 22, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_019", "tick": 22, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_020", "tick": 23, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_021", "tick": 24, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_022", "tick": 26, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_023", "tick": 26, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_024", "tick": 27, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_025", "tick": 28, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_026", "tick": 29, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_027", "tick": 31, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_028", "tick": 32, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_029", "tick": 33, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_030", "tick": 34, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_031", "tick": 35, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_032", "tick": 35, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_033", "tick": 36, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_034", "tick": 38, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_035", "tick": 39, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_036", "tick": 40, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_037", "tick": 41, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_038", "tick": 42, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_039", "tick": 42, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_040", "tick": 43, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_041", "tick": 43, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_042", "tick": 45, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_043", "tick": 46, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_044", "tick": 47, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_045", "tick": 48, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_046", "tick": 48, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_047", "tick": 49, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_048", "tick": 50, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_049", "tick": 50, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_050", "tick": 51, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_051", "tick": 52, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_052", "tick": 54, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_053", "tick": 55, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_054", "tick": 55, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_055", "tick": 56, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_056", "tick": 57, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_057", "tick": 59, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_058", "tick": 60, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_059", "tick": 61, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_060", "tick": 62, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_061", "tick": 63, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_062", "tick": 64, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_063", "tick": 65, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_064", "tick": 66, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_065", "tick": 67, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_066", "tick": 69, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_067", "tick": 69, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_068", "tick": 70, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_069", "tick": 71, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_070", "tick": 72, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_071", "tick": 73, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_072", "tick": 74, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_073", "tick": 75, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_074", "tick": 76, "route": ["S3", "XN3"], "isEmergency": false}], "bottleneck": [{"id": "v_001", "tick": 2, "route": ["N1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_002", "tick": 3, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_003", "tick": 3, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_004", "tick": 4, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_005", "tick": 4, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_006", "tick": 5, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_007", "tick": 5, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_008", "tick": 6, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_009", "tick": 7, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_010", "tick": 11, "route": ["N1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_011", "tick": 15, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_012", "tick": 17, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_013", "tick": 19, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_014", "tick": 21, "route": ["N1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_015", "tick": 23, "route": ["N1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_016", "tick": 26, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_017", "tick": 28, "route": ["N1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_018", "tick": 30, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_019", "tick": 31, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_020", "tick": 35, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_021", "tick": 38, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_022", "tick": 38, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_023", "tick": 39, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_024", "tick": 40, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_025", "tick": 41, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_026", "tick": 42, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_027", "tick": 43, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_028", "tick": 44, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_029", "tick": 45, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_030", "tick": 46, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_031", "tick": 47, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_032", "tick": 48, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_033", "tick": 49, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_034", "tick": 50, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_035", "tick": 50, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_036", "tick": 51, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_037", "tick": 53, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_038", "tick": 53, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_039", "tick": 54, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_040", "tick": 55, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_041", "tick": 56, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_042", "tick": 56, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_043", "tick": 57, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_044", "tick": 58, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_045", "tick": 58, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_046", "tick": 59, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_047", "tick": 60, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_048", "tick": 60, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_049", "tick": 61, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_050", "tick": 62, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_051", "tick": 62, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_052", "tick": 63, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_053", "tick": 64, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_054", "tick": 65, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_055", "tick": 65, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_056", "tick": 66, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_057", "tick": 66, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_058", "tick": 67, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_059", "tick": 69, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_060", "tick": 70, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_061", "tick": 71, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_062", "tick": 72, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_063", "tick": 73, "route": ["N2", "XS2"], "isEmergency": false}], "emergency_route": [{"id": "v_001", "tick": 2, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_002", "tick": 3, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_003", "tick": 3, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_004", "tick": 4, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_005", "tick": 5, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_006", "tick": 9, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_007", "tick": 10, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_008", "tick": 11, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_009", "tick": 12, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "EMERGENCY_01", "tick": 13, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": true}, {"id": "v_010", "tick": 13, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_011", "tick": 17, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_012", "tick": 18, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_013", "tick": 19, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_014", "tick": 19, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_015", "tick": 20, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_016", "tick": 21, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_017", "tick": 22, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_018", "tick": 23, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_019", "tick": 24, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_020", "tick": 25, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_021", "tick": 26, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_022", "tick": 28, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_023", "tick": 29, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_024", "tick": 30, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_025", "tick": 32, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_026", "tick": 34, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_027", "tick": 35, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_028", "tick": 35, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_029", "tick": 36, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_030", "tick": 37, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_031", "tick": 39, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_032", "tick": 40, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_033", "tick": 40, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_034", "tick": 41, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_035", "tick": 42, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_036", "tick": 44, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_037", "tick": 44, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_038", "tick": 45, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_039", "tick": 47, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_040", "tick": 48, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_041", "tick": 49, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_042", "tick": 49, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_043", "tick": 50, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_044", "tick": 51, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_045", "tick": 53, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_046", "tick": 54, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_047", "tick": 54, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_048", "tick": 55, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_049", "tick": 55, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_050", "tick": 56, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_051", "tick": 57, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_052", "tick": 57, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_053", "tick": 58, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_054", "tick": 58, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_055", "tick": 60, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_056", "tick": 60, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_057", "tick": 61, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_058", "tick": 61, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_059", "tick": 62, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_060", "tick": 64, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_061", "tick": 64, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_062", "tick": 65, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_063", "tick": 66, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_064", "tick": 67, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_065", "tick": 67, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_066", "tick": 68, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_067", "tick": 68, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_068", "tick": 68, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_069", "tick": 69, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_070", "tick": 70, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_071", "tick": 71, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_072", "tick": 72, "route": ["N2", "XS2"], "isEmergency": false}, {"id": "v_073", "tick": 73, "route": ["N3", "XS3"], "isEmergency": false}, {"id": "v_074", "tick": 74, "route": ["N1", "XS1"], "isEmergency": false}], "starvation_trap": [{"id": "v_001", "tick": 2, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_002", "tick": 3, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_003", "tick": 4, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_004", "tick": 5, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_005", "tick": 6, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_006", "tick": 7, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_007", "tick": 8, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_074", "tick": 8, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_008", "tick": 9, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_009", "tick": 10, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_010", "tick": 11, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_011", "tick": 12, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_012", "tick": 13, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_013", "tick": 14, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_014", "tick": 15, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_015", "tick": 16, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_075", "tick": 16, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_016", "tick": 17, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_017", "tick": 18, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_018", "tick": 19, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_019", "tick": 20, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_020", "tick": 21, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_021", "tick": 22, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_022", "tick": 23, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_023", "tick": 24, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_076", "tick": 24, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_024", "tick": 25, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_025", "tick": 26, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_026", "tick": 27, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_027", "tick": 28, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_028", "tick": 29, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_029", "tick": 30, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_030", "tick": 31, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_031", "tick": 32, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_077", "tick": 32, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_032", "tick": 33, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_033", "tick": 34, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_034", "tick": 35, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_035", "tick": 36, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_036", "tick": 37, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_037", "tick": 38, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_038", "tick": 39, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_039", "tick": 40, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_078", "tick": 40, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_040", "tick": 41, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_041", "tick": 42, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_042", "tick": 43, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_043", "tick": 44, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_044", "tick": 45, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_045", "tick": 46, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_046", "tick": 47, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_047", "tick": 48, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_079", "tick": 48, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_048", "tick": 49, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_049", "tick": 50, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_050", "tick": 51, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_051", "tick": 52, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_052", "tick": 53, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_053", "tick": 54, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_054", "tick": 55, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_055", "tick": 56, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_080", "tick": 56, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_056", "tick": 57, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_057", "tick": 58, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_058", "tick": 59, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_059", "tick": 60, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_060", "tick": 61, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_061", "tick": 62, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_062", "tick": 63, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_063", "tick": 64, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_064", "tick": 65, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_065", "tick": 66, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_066", "tick": 67, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_067", "tick": 68, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_068", "tick": 69, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_069", "tick": 70, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_081", "tick": 70, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_070", "tick": 71, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_082", "tick": 71, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_071", "tick": 72, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_083", "tick": 72, "route": ["S1", "XN1"], "isEmergency": false}, {"id": "v_072", "tick": 73, "route": ["W1", "R12", "XS2"], "isEmergency": false}, {"id": "v_073", "tick": 74, "route": ["W1", "R12", "XS2"], "isEmergency": false}], "network_recovery": [{"id": "v_001", "tick": 3, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_002", "tick": 4, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_003", "tick": 5, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_004", "tick": 6, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_005", "tick": 6, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_006", "tick": 7, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_007", "tick": 8, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_008", "tick": 9, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_009", "tick": 11, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "EMERGENCY_01", "tick": 12, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": true}, {"id": "v_010", "tick": 12, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_011", "tick": 13, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_012", "tick": 13, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_013", "tick": 15, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_014", "tick": 19, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_015", "tick": 20, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_016", "tick": 23, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_017", "tick": 23, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_018", "tick": 24, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_019", "tick": 25, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_020", "tick": 26, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_021", "tick": 27, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_022", "tick": 30, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_023", "tick": 31, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_024", "tick": 32, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_025", "tick": 34, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_026", "tick": 36, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_027", "tick": 36, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_028", "tick": 40, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_029", "tick": 41, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_030", "tick": 44, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_031", "tick": 44, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_032", "tick": 46, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_033", "tick": 49, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_034", "tick": 49, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_035", "tick": 50, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_036", "tick": 50, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_037", "tick": 55, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_038", "tick": 56, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_039", "tick": 57, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_040", "tick": 58, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_041", "tick": 59, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_042", "tick": 59, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_043", "tick": 60, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_044", "tick": 60, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_045", "tick": 61, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_046", "tick": 62, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_047", "tick": 62, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_048", "tick": 63, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_049", "tick": 64, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_050", "tick": 65, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_051", "tick": 66, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_052", "tick": 68, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_053", "tick": 69, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_054", "tick": 69, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_055", "tick": 70, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_056", "tick": 70, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_057", "tick": 70, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_058", "tick": 71, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_059", "tick": 71, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_060", "tick": 72, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_061", "tick": 74, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_062", "tick": 75, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_063", "tick": 75, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_064", "tick": 77, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_065", "tick": 77, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_066", "tick": 78, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_067", "tick": 78, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_068", "tick": 81, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_069", "tick": 82, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_070", "tick": 83, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_071", "tick": 83, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_072", "tick": 83, "route": ["W1", "R12", "R23", "XE3"], "isEmergency": false}, {"id": "v_073", "tick": 84, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_074", "tick": 86, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_075", "tick": 87, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_076", "tick": 90, "route": ["N1", "XS1"], "isEmergency": false}, {"id": "v_077", "tick": 91, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_078", "tick": 92, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_079", "tick": 93, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_080", "tick": 94, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_081", "tick": 95, "route": ["S3", "XN3"], "isEmergency": false}, {"id": "v_082", "tick": 96, "route": ["S3", "XN3"], "isEmergency": false}]};
+
+    const CALIBRATION_BOUNDS = {
+      light_flow: { avg_delay: [6.40, 3.38], queue_area: [309.0, 167.7], completion_rate: [0.92, 0.99], p95_wait: [13.0, 6.7], emergency_travel_time: [0.0, 0.0] },
+      rush_hour: { avg_delay: [4.97, 3.39], queue_area: [366.0, 250.8], completion_rate: [0.92, 0.99], p95_wait: [11.0, 6.5], emergency_travel_time: [0.0, 0.0] },
+      bottleneck: { avg_delay: [4.62, 3.35], queue_area: [288.0, 210.6], completion_rate: [0.95, 1.00], p95_wait: [10.0, 8.2], emergency_travel_time: [0.0, 0.0] },
+      emergency_route: { avg_delay: [5.29, 3.23], queue_area: [397.0, 242.2], completion_rate: [0.95, 0.98], p95_wait: [11.0, 8.3], emergency_travel_time: [10.0, 5.5] },
+      starvation_trap: { avg_delay: [9.94, 4.72], queue_area: [673.0, 376.9], completion_rate: [0.82, 0.94], p95_wait: [17.0, 8.0], emergency_travel_time: [0.0, 0.0] },
+      network_recovery: { avg_delay: [6.29, 3.04], queue_area: [451.0, 238.6], completion_rate: [0.89, 0.99], p95_wait: [11.0, 6.5], emergency_travel_time: [11.0, 6.5] }
+    };
+
+    const taskMeta = {
+      light_flow: { horizon: 60, diff: "EASY", bnCap: 4, label: "badge-diff-easy" },
+      rush_hour: { horizon: 80, diff: "MEDIUM", bnCap: 4, label: "badge-diff-med" },
+      bottleneck: { horizon: 80, diff: "MEDIUM", bnCap: 3, label: "badge-diff-med" },
+      emergency_route: { horizon: 80, diff: "MEDIUM", bnCap: 4, label: "badge-diff-med" },
+      starvation_trap: { horizon: 80, diff: "MEDIUM", bnCap: 4, label: "badge-diff-med" },
+      network_recovery: { horizon: 100, diff: "HARD", bnCap: 4, label: "badge-diff-hard" },
+    };
+
+    const modeDescriptions = {
+      agent: "🧠 <b>Live Agent Mode:</b> Runs full episode in backend with model from <code>.env</code> and auto-plays generated logs. Logs saved to <code>agent_runs/</code> (Luna logs remain untouched).",
+      oracle: "🤖 <b>Coordinated Oracle:</b> AI algorithmic solver actively coordinating green waves along I1 → I2 → I3, preventing R23 bottleneck spillback, and expediting ambulances.",
+      manual: "🕹️ <b>Manual Interactive:</b> YOU are the traffic controller! Click on I1, I2, or I3 directly on the canvas to manually switch signals and test your traffic strategy.",
+      noop: "😴 <b>Fixed Timer / No-Op:</b> Dumb uncoordinated 8s timer without RL logic. Watch heavy scenarios like rush_hour and bottleneck rapidly spill back into gridlock!",
+      gpt_luna_replay: "📜 <b>Replay: GPT-Luna Run Log:</b> Replaying real verified evaluation actions from the live GPT-Luna model run on the selected scenario.",
+      custom_log: "📂 <b>Custom Log:</b> Replaying actions loaded from an uploaded JSONL episode file.",
+    };
+
+    // Intersections configuration
+    const intersections = {
+      I1: { x: 260, y: 310, phase: "EW_GREEN", remaining: 8, elapsed: 0 },
+      I2: { x: 590, y: 310, phase: "EW_GREEN", remaining: 8, elapsed: 0 },
+      I3: { x: 920, y: 310, phase: "EW_GREEN", remaining: 8, elapsed: 0 },
+    };
+
+    // Roads & Capacities
+    const roads = {
+      W1: { from: [30, 310], to: [260, 310], cap: 8, queue: [], axis: "EW", isExit: false },
+      R12: { from: [260, 310], to: [590, 310], cap: 6, queue: [], axis: "EW", isExit: false },
+      R23: { from: [590, 310], to: [920, 310], cap: 4, queue: [], axis: "EW", isExit: false },
+      XE3: { from: [920, 310], to: [1190, 310], cap: 99, queue: [], axis: "EW", isExit: true },
+
+      N1: { from: [260, 50], to: [260, 310], cap: 6, queue: [], axis: "NS", isExit: false },
+      S1: { from: [260, 570], to: [260, 310], cap: 6, queue: [], axis: "NS", isExit: false },
+      XS1: { from: [260, 310], to: [260, 580], cap: 99, queue: [], axis: "NS", isExit: true },
+      XN1: { from: [260, 310], to: [260, 40], cap: 99, queue: [], axis: "NS", isExit: true },
+
+      N2: { from: [590, 50], to: [590, 310], cap: 6, queue: [], axis: "NS", isExit: false },
+      XS2: { from: [590, 310], to: [590, 580], cap: 99, queue: [], axis: "NS", isExit: true },
+
+      N3: { from: [920, 50], to: [920, 310], cap: 6, queue: [], axis: "NS", isExit: false },
+      S3: { from: [920, 570], to: [920, 310], cap: 6, queue: [], axis: "NS", isExit: false },
+      XS3: { from: [920, 310], to: [920, 580], cap: 99, queue: [], axis: "NS", isExit: true },
+      XN3: { from: [920, 310], to: [920, 40], cap: 99, queue: [], axis: "NS", isExit: true },
+    };
+
+    let allVehicles = [];
+    let vehicles = [];
+    let scheduledArrivals = [];
+    let completedCount = 0;
+    let nextVehId = 1;
+    let maxWaitObserved = 0;
+    let cumQueueArea = 0;
+    let criticalEvents = 0;
+    let emergencySpawnTick = null;
+    let emergencyCompletedTick = null;
+    let replayLogSteps = [];
+    let replaySchedule = {};
+
+    // Speed by road type
+    function getRoadSpeed(rid) {
+      return (rid === "R12" || rid === "R23") ? 0.45 : 0.85;
+    }
+
+    // Compile model trajectory to tick-indexed execution schedule
+    function compileReplaySchedule(steps) {
+      const schedule = {};
+      let curTick = 0;
+      if (!steps || !steps.length) return schedule;
+      for (const step of steps) {
+        let adv = 0;
+        const acts = Array.isArray(step) ? step : (step.actions || []);
+        for (const act of acts) {
+          if (act.tool === "advance_time") {
+            adv += parseInt(act.args?.ticks || 1);
+          } else if (act.tool === "set_signal" || act.tool === "set_green_duration") {
+            if (!schedule[curTick]) schedule[curTick] = [];
+            schedule[curTick].push(act);
+          }
+        }
+        curTick += adv;
+      }
+      return schedule;
+    }
+
+    // --- Deterministic PRNG Matching Python Sim ---
+    function makePRNG(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function buildScenarioArrivals(taskId, seed) {
+      if (seed === 0 && EMBEDDED_ARRIVALS[taskId]) {
+        return JSON.parse(JSON.stringify(EMBEDDED_ARRIVALS[taskId]));
+      }
+      const rng = makePRNG(seed * 10007 + 42);
+      const arrivals = [];
+      let vid = 1;
+
+      const ewRoutes = [["W1", "R12", "R23", "XE3"], ["W1", "R12", "XS2"]];
+      const nsRoutes = [["N1", "XS1"], ["S1", "XN1"], ["N2", "XS2"], ["N3", "XS3"], ["S3", "XN3"]];
+
+      if (taskId === "light_flow") {
+        for (let t = 2; t < 26; t++) {
+          if (rng() < 0.70) {
+            const count = rng() < 0.4 ? 2 : 1;
+            for (let c = 0; c < count; c++) arrivals.push({ id: `v_${vid++}`, tick: t, route: ewRoutes[Math.floor(rng() * ewRoutes.length)], isEmergency: false });
+          }
+        }
+        for (let t = 28; t < 55; t++) {
+          if (rng() < 0.70) arrivals.push({ id: `v_${vid++}`, tick: t, route: nsRoutes[Math.floor(rng() * nsRoutes.length)], isEmergency: false });
+        }
+      } else if (taskId === "rush_hour") {
+        for (let t = 2; t < 37; t++) {
+          if (rng() < 0.80) arrivals.push({ id: `v_${vid++}`, tick: t, route: ewRoutes[Math.floor(rng() * ewRoutes.length)], isEmergency: false });
+          if (rng() < 0.15) arrivals.push({ id: `v_${vid++}`, tick: t, route: nsRoutes[Math.floor(rng() * nsRoutes.length)], isEmergency: false });
+        }
+        for (let t = 38; t < 74; t++) {
+          if (rng() < 0.85) {
+            arrivals.push({ id: `v_${vid++}`, tick: t, route: nsRoutes[Math.floor(rng() * nsRoutes.length)], isEmergency: false });
+            if (rng() < 0.4) arrivals.push({ id: `v_${vid++}`, tick: t, route: nsRoutes[Math.floor(rng() * nsRoutes.length)], isEmergency: false });
+          }
+        }
+      } else if (taskId === "bottleneck") {
+        for (let t = 2; t < 72; t++) {
+          if (rng() < 0.65) arrivals.push({ id: `v_${vid++}`, tick: t, route: ewRoutes[0], isEmergency: false });
+          if (rng() < 0.25) arrivals.push({ id: `v_${vid++}`, tick: t, route: nsRoutes[Math.floor(rng() * nsRoutes.length)], isEmergency: false });
+        }
+      } else if (taskId === "emergency_route") {
+        const emTick = Math.floor(10 + rng() * 8);
+        arrivals.push({ id: "AMBULANCE_911", tick: emTick, route: ["W1", "R12", "R23", "XE3"], isEmergency: true });
+        for (let t = 2; t < 72; t++) {
+          if (rng() < 0.55) arrivals.push({ id: `v_${vid++}`, tick: t, route: ewRoutes[Math.floor(rng() * ewRoutes.length)], isEmergency: false });
+          if (rng() < 0.20) arrivals.push({ id: `v_${vid++}`, tick: t, route: nsRoutes[Math.floor(rng() * nsRoutes.length)], isEmergency: false });
+        }
+      } else if (taskId === "starvation_trap") {
+        for (let t = 2; t < 75; t++) {
+          arrivals.push({ id: `v_${vid++}`, tick: t, route: ewRoutes[0], isEmergency: false });
+          if (t % 8 === 0) arrivals.push({ id: `v_${vid++}`, tick: t, route: ["S1", "XN1"], isEmergency: false });
+        }
+      } else if (taskId === "network_recovery") {
+        const emTick = Math.floor(12 + rng() * 6);
+        arrivals.push({ id: "AMBULANCE_911", tick: emTick, route: ["W1", "R12", "R23", "XE3"], isEmergency: true });
+        for (let t = 2; t < 92; t++) {
+          if (rng() < 0.50) arrivals.push({ id: `v_${vid++}`, tick: t, route: ewRoutes[0], isEmergency: false });
+          if (rng() < 0.35) arrivals.push({ id: `v_${vid++}`, tick: t, route: nsRoutes[Math.floor(rng() * nsRoutes.length)], isEmergency: false });
+        }
+      }
+
+      arrivals.sort((a, b) => a.tick - b.tick);
+      return arrivals;
+    }
+
+    // Resize Canvas
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = (rect.width || 1200) * dpr;
+      canvas.height = (rect.height || 610) * dpr;
+      if (ctx.resetTransform) {
+        ctx.resetTransform();
+      } else {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      ctx.scale(dpr, dpr);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    // Reset Simulation
+    function resetSim() {
+      tick = 0;
+      completedCount = 0;
+      maxWaitObserved = 0;
+      cumQueueArea = 0;
+      criticalEvents = 0;
+      emergencySpawnTick = null;
+      emergencyCompletedTick = null;
+      allVehicles = [];
+      vehicles = [];
+      incidentActive = false;
+
+      cycleDuration = 8;
+
+      // Apply task settings
+      const meta = taskMeta[currentTask];
+      horizon = meta.horizon;
+      roads.R23.cap = meta.bnCap;
+      roads.R12.cap = 6;
+
+      for (const r of Object.values(roads)) r.queue = [];
+      for (const inter of Object.values(intersections)) {
+        inter.phase = "EW_GREEN";
+        inter.remaining = cycleDuration;
+        inter.elapsed = 0;
+      }
+
+      scheduledArrivals = buildScenarioArrivals(currentTask, currentSeed);
+
+      if (currentMode === "gpt_luna_replay") {
+        const traj = EMBEDDED_TRAJECTORIES[currentTask] || EMBEDDED_TRAJECTORIES.light_flow;
+        replayLogSteps = traj;
+        replaySchedule = compileReplaySchedule(traj);
+      } else if ((currentMode === "custom_log" || currentMode === "agent") && replayLogSteps && replayLogSteps.length > 0) {
+        replaySchedule = compileReplaySchedule(replayLogSteps);
+      }
+
+      document.getElementById("timeSlider").max = horizon;
+      document.getElementById("termBadge").innerText = "RUNNING";
+      document.getElementById("termBadge").style.background = "rgba(56,189,248,0.15)";
+      document.getElementById("termBadge").style.color = "var(--primary)";
+
+      updateUI();
+      addLog(`🔄 Reset to <b>${currentTask}</b> (Seed: ${currentSeed}, Horizon: ${horizon} ticks).`);
+    }
+
+    // Step Simulator Logic
+    function stepSim() {
+      if (tick >= horizon) {
+        document.getElementById("termBadge").innerText = "SUCCESS";
+        document.getElementById("termBadge").style.background = "rgba(34,197,94,0.15)";
+        document.getElementById("termBadge").style.color = "var(--green)";
+        isPlaying = false;
+        document.getElementById("playBtn").innerText = currentMode === "agent" ? (replayLogSteps && replayLogSteps.length > 0 ? "▶ Play Replay" : "▶ Run Agent") : "▶ Play";
+        return;
+      }
+      tick++;
+
+      // Check incident schedule on network_recovery
+      if (currentTask === "network_recovery" && tick >= 25 && tick <= 40) {
+        roads.R12.cap = 3;
+        incidentActive = true;
+      } else if (!incidentActive) {
+        roads.R12.cap = 6;
+      }
+
+      // Step 1: Spawn scheduled arrivals
+      while (scheduledArrivals.length > 0 && scheduledArrivals[0].tick <= tick) {
+        const arr = scheduledArrivals.shift();
+        const startRoad = roads[arr.route[0]];
+        if (!startRoad) continue;
+
+        if (arr.isEmergency) emergencySpawnTick = tick;
+
+        const veh = {
+          id: arr.id,
+          roadId: arr.route[0],
+          route: arr.route,
+          routeIdx: 0,
+          progress: 0,
+          speed: getRoadSpeed(arr.route[0]),
+          isQueued: false,
+          isEmergency: !!arr.isEmergency,
+          waitTicks: 0,
+          spawnTick: tick,
+          completedTick: null,
+        };
+        allVehicles.push(veh);
+
+        if (arr.isEmergency) {
+          vehicles.unshift(veh);
+          startRoad.queue.unshift(veh);
+          addLog("🚨 <b style='color:#ef4444;'>EMERGENCY AMBULANCE DISPATCHED:</b> Priority preemption wave activated on W1!");
+        } else if (startRoad.queue.length < startRoad.cap) {
+          vehicles.push(veh);
+          startRoad.queue.push(veh);
+        }
+      }
+
+      // Step 2: Agent Policy Decisions
+      if (currentMode === "oracle") {
+        runOraclePolicy();
+      } else if (currentMode === "noop") {
+        runNoopPolicy();
+      } else if (currentMode === "gpt_luna_replay" || currentMode === "custom_log" || currentMode === "agent") {
+        runReplayStep();
+      }
+
+      // Step 3: Advance Traffic Signals
+      for (const [iid, inter] of Object.entries(intersections)) {
+        inter.remaining--;
+        inter.elapsed++;
+        if (inter.remaining <= 0) {
+          if (inter.phase === "ALL_RED") {
+            inter.phase = inter.nextPhase || (inter.prevPhase === "EW_GREEN" ? "NS_GREEN" : "EW_GREEN");
+            inter.remaining = cycleDuration;
+            inter.elapsed = 0;
+          } else {
+            inter.prevPhase = inter.phase;
+            inter.nextPhase = inter.phase === "EW_GREEN" ? "NS_GREEN" : "EW_GREEN";
+            inter.phase = "ALL_RED";
+            inter.remaining = 1;
+            inter.elapsed = 0;
+            if (currentMode === "noop") {
+              addLog(`😴 <b>[No-Op Timer]</b> ${iid} cycle expired → ALL_RED → ${inter.nextPhase}`);
+            }
+          }
+        }
+      }
+
+      // Step 4: Advance Vehicles & Discharge Queues (Corridor order: I3 -> I2 -> I1)
+      const serveOrder = ["I3", "I2", "I1"];
+      for (const iid of serveOrder) {
+        const inter = intersections[iid];
+        if (inter.phase === "ALL_RED") continue;
+
+        const activeAxis = inter.phase === "EW_GREEN" ? "EW" : "NS";
+
+        for (const [rid, r] of Object.entries(roads)) {
+          if (r.axis === activeAxis && getIntersectionForRoad(rid) === inter) {
+            r.queue.sort((a, b) => (b.isEmergency ? 1 : 0) - (a.isEmergency ? 1 : 0));
+
+            let served = 0;
+            for (let i = 0; i < r.queue.length && served < 2; i++) {
+              const v = r.queue[i];
+              if (!v.isQueued) continue;
+
+              const nextRoadId = v.route[v.routeIdx + 1];
+              if (!nextRoadId) {
+                // Exit destination reached directly
+                r.queue.splice(i, 1);
+                const vIdx = vehicles.indexOf(v);
+                if (vIdx !== -1) vehicles.splice(vIdx, 1);
+                v.completedTick = tick;
+                if (v.isEmergency) {
+                  emergencyCompletedTick = tick;
+                  addLog("🏥 <b style='color:#22c55e;'>AMBULANCE ARRIVED SAFELY AT HOSPITAL (XE3)!</b> Full priority reward credited.");
+                }
+                completedCount++;
+                served++;
+                i--;
+              } else {
+                const nextRoad = roads[nextRoadId];
+                if (nextRoad && nextRoad.queue.length < nextRoad.cap) {
+                  r.queue.splice(i, 1);
+                  v.roadId = nextRoadId;
+                  v.routeIdx++;
+                  v.progress = 0;
+                  v.isQueued = false;
+                  v.speed = getRoadSpeed(nextRoadId);
+                  if (v.isEmergency) {
+                    nextRoad.queue.unshift(v);
+                  } else {
+                    nextRoad.queue.push(v);
+                  }
+                  served++;
+                  i--;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Step 5: Advance moving vehicles on road links & complete on exit roads
+      for (let i = 0; i < vehicles.length; i++) {
+        const v = vehicles[i];
+        const road = roads[v.roadId];
+        if (v.isQueued) {
+          v.waitTicks++;
+          if (v.waitTicks > maxWaitObserved) maxWaitObserved = v.waitTicks;
+          if (v.waitTicks === 30) {
+            criticalEvents++;
+            if (currentTask === "starvation_trap") {
+              addLog(`⚠️ <span class="log-emergency">STARVATION ALERT:</span> Vehicle ${v.id} waiting >=30 ticks!`);
+            }
+          }
+        } else {
+          v.progress += v.speed * (v.isEmergency ? 1.5 : 1.0);
+          if (v.progress >= 0.85) {
+            if (road.isExit || v.routeIdx >= v.route.length - 1) {
+              completedCount++;
+              v.completedTick = tick;
+              if (v.isEmergency) {
+                emergencyCompletedTick = tick;
+                addLog("🏥 <b style='color:#22c55e;'>AMBULANCE ARRIVED SAFELY AT HOSPITAL (XE3)!</b> Full priority reward credited.");
+              }
+              const qIdx = road.queue.indexOf(v);
+              if (qIdx !== -1) road.queue.splice(qIdx, 1);
+              vehicles.splice(i, 1);
+              i--;
+            } else {
+              v.progress = 0.85;
+              v.isQueued = true;
+            }
+          }
+        }
+      }
+
+      // Track queue area
+      let currentNonExitQueued = 0;
+      for (const [rid, r] of Object.entries(roads)) {
+        if (!r.isExit) {
+          currentNonExitQueued += r.queue.filter(v => v.isQueued).length;
+        }
+      }
+      cumQueueArea += currentNonExitQueued;
+
+      updateUI();
+    }
+function runOraclePolicy() {
+      // Runs every 2 ticks to make deliberate traffic-aware coordination decisions
+      if (tick % 2 !== 0) return;
+
+      const em = vehicles.find(v => v.isEmergency);
+
+      for (const iid of ["I1", "I2", "I3"]) {
+        const inter = intersections[iid];
+        // Enforce safety: no switching in ALL_RED and must respect min_green >= 3
+        if (inter.phase === "ALL_RED" || inter.elapsed < 3) continue;
+
+        const currentAxis = inter.phase === "EW_GREEN" ? "EW" : "NS";
+        const oppositeAxis = currentAxis === "EW" ? "NS" : "EW";
+        const oppositePhase = currentAxis === "EW" ? "NS_GREEN" : "EW_GREEN";
+
+        let ewRoads = [], nsRoads = [];
+        if (iid === "I1") { ewRoads = ["W1"]; nsRoads = ["N1", "S1"]; }
+        else if (iid === "I2") { ewRoads = ["R12"]; nsRoads = ["N2"]; }
+        else { ewRoads = ["R23"]; nsRoads = ["N3", "S3"]; }
+
+        // Queue counts on incoming approaches
+        let ewScore = ewRoads.reduce((sum, r) => sum + roads[r].queue.filter(v => v.isQueued).length, 0);
+        let nsScore = nsRoads.reduce((sum, r) => sum + roads[r].queue.filter(v => v.isQueued).length, 0);
+
+        // Downstream spillback prevention
+        if (iid === "I1" && roads.R12.queue.length >= roads.R12.cap) ewScore = 0;
+        if (iid === "I2" && roads.R23.queue.length >= roads.R23.cap) ewScore = 0;
+
+        const currentScore = currentAxis === "EW" ? ewScore : nsScore;
+        const oppositeScore = currentAxis === "EW" ? nsScore : ewScore;
+
+        const oppositeRoads = currentAxis === "EW" ? nsRoads : ewRoads;
+        const maxOppositeWait = Math.max(0, ...oppositeRoads.flatMap(r => roads[r].queue.filter(v => v.isQueued).map(v => v.waitTicks)));
+
+        let shouldSwitch = false;
+        let reason = "";
+
+        if (em) {
+          // Emergency vehicle on corridor -> prioritize EW green immediately!
+          if (currentAxis === "NS") {
+            shouldSwitch = true;
+            reason = "🚨 Emergency ambulance preemption wave";
+          }
+        } else if (maxOppositeWait >= 15 && oppositeScore > 0) {
+          // Fairness rule: prevent side-street starvation
+          shouldSwitch = true;
+          reason = `Fairness preemption (wait ${maxOppositeWait}s >= 15s)`;
+        } else if (currentAxis === "NS" && currentScore === 0 && oppositeScore > 0) {
+          // NS is empty, EW is backing up
+          shouldSwitch = true;
+          reason = `NS empty, clearing EW queue (${oppositeScore} cars)`;
+        } else if (currentAxis === "EW" && currentScore === 0 && oppositeScore > 0) {
+          // EW is empty, NS has traffic
+          shouldSwitch = true;
+          reason = `EW empty, clearing NS queue (${oppositeScore} cars)`;
+        } else if (oppositeScore >= currentScore + 2) {
+          // Significant queue imbalance
+          shouldSwitch = true;
+          reason = `Queue demand shift (Opposite=${oppositeScore} vs Current=${currentScore})`;
+        }
+
+        if (shouldSwitch) {
+          inter.prevPhase = inter.phase;
+          inter.nextPhase = oppositePhase;
+          inter.phase = "ALL_RED";
+          inter.remaining = 1;
+          inter.elapsed = 0;
+          addLog(`🤖 <b>[Oracle Action]</b> set_signal(${iid}, ${oppositePhase}) — <i>${reason}</i>`);
+        }
+      }
+    }
+
+    // Uncoordinated No-op Policy (fixed timers)
+        // Uncoordinated No-op Policy (fixed timers)
+    function runNoopPolicy() {
+      // Intentionally does nothing, lets signals cycle on static default timer
+    }
+
+    // Tick-Accurate Replay Step from preloaded or uploaded log
+    function runReplayStep() {
+      const sched = replaySchedule[tick - 1];
+      if (sched && !sched._executed) {
+        sched._executed = true;
+        for (const act of sched) {
+          if (act.tool === "set_signal") {
+            const iid = act.args.intersection_id;
+            const ph = act.args.phase;
+            if (intersections[iid]) {
+              if (intersections[iid].phase !== ph) {
+                intersections[iid].prevPhase = intersections[iid].phase;
+                intersections[iid].nextPhase = ph;
+                intersections[iid].phase = "ALL_RED";
+                intersections[iid].remaining = 1;
+                intersections[iid].elapsed = 0;
+              } else {
+                intersections[iid].remaining = cycleDuration;
+              }
+              const agentLabel = currentMode === "agent" ? liveAgentModelName : "GPT-Luna";
+              addLog(`<span class="log-step">[${agentLabel}]</span> <span class="log-tool">${act.tool}(${iid}, ${ph})</span>`);
+            }
+          } else if (act.tool === "set_green_duration") {
+            const iid = act.args.intersection_id;
+            const dur = parseInt(act.args.ticks);
+            if (intersections[iid]) {
+              cycleDuration = dur;
+              const agentLabel = currentMode === "agent" ? liveAgentModelName : "GPT-Luna";
+              addLog(`<span class="log-step">[${agentLabel}]</span> <span class="log-tool">set_green_duration(${iid}, ${dur})</span>`);
+            }
+          }
+        }
+      }
+    }
+
+    function getIntersectionForRoad(rid) {
+      if (rid === "W1" || rid === "N1" || rid === "S1") return intersections.I1;
+      if (rid === "R12" || rid === "N2") return intersections.I2;
+      if (rid === "R23" || rid === "N3" || rid === "S3") return intersections.I3;
+      return null;
+    }
+    // --- Metrics & Calibrated Verifier Telemetry ---
+    function updateUI() {
+      document.getElementById("clockText").innerText = `Tick: ${tick} / ${horizon}`;
+      document.getElementById("tickProgress").innerText = `${tick} / ${horizon}`;
+      document.getElementById("timeSlider").value = tick;
+
+      const totalVeh = allVehicles.length;
+      document.getElementById("mCompleted").innerText = `${completedCount} / ${totalVeh}`;
+      document.getElementById("mMaxWait").innerText = `${maxWaitObserved}s`;
+
+      const totalQueued = Object.values(roads).reduce((acc, r) => acc + (r.isExit ? 0 : r.queue.filter(v => v.isQueued).length), 0);
+      document.getElementById("mQueued").innerText = totalQueued;
+
+      // Track Emergency Ambulance in UI
+      const em = vehicles.find(v => v.isEmergency);
+      const emBox = document.getElementById("emStatusBox");
+      if (em) {
+        emBox.style.display = "flex";
+        document.getElementById("emStatusText").innerText = `Location: ${em.roadId} (Progress: ${Math.floor(em.progress * 100)}%)`;
+      } else {
+        emBox.style.display = "none";
+      }
+
+      // Compute Average Delay and 95th Percentile
+      // Compute Average Delay and 95th Percentile
+      let sumDelays = 0;
+      const delays = [];
+      for (const v of allVehicles) {
+        // While simulation is in-progress (tick < horizon), evaluate delay by actual wait time experienced so far.
+        // At episode termination (tick >= horizon), apply the standard unfinished horizon penalty.
+        const d = (v.completedTick !== null || tick < horizon) ? v.waitTicks : (v.waitTicks + Math.max(0, horizon - tick));
+        sumDelays += d;
+        delays.push(d);
+      }
+      delays.sort((a, b) => a - b);
+      const avgDelay = totalVeh > 0 ? (sumDelays / totalVeh) : 0;
+      const p95Idx = Math.min(delays.length - 1, Math.max(0, Math.ceil(0.95 * delays.length) - 1));
+      const p95Wait = delays.length > 0 ? delays[p95Idx] : 0;
+
+      // Completion Rate: at horizon, relative to total episode vehicles; while in-progress, relative to vehicles spawned so far that had time to finish.
+      const spawnedCount = allVehicles.filter(v => v.spawnTick <= Math.max(1, tick - 4)).length;
+      const compBase = tick >= horizon ? totalVeh : Math.max(completedCount, spawnedCount, 1);
+      const compRate = totalVeh > 0 ? (completedCount / compBase) : 0;
+
+      // Real Verifier Calibration Matching FLOWSTATE_SPEC.md §2.8
+      const bounds = CALIBRATION_BOUNDS[currentTask] || CALIBRATION_BOUNDS.light_flow;
+
+      function normLower(val, bad, good) {
+        if (Math.abs(bad - good) <= 1e-6) return 0.0;
+        return Math.max(0.0, Math.min(1.0, (bad - val) / (bad - good)));
+      }
+      function normHigher(val, bad, good) {
+        if (Math.abs(good - bad) <= 1e-6) return 0.0;
+        return Math.max(0.0, Math.min(1.0, (val - bad) / (good - bad)));
+      }
+
+      // Pro-rate queue area expectations to elapsed simulation time so live scores reflect true quality
+      const expectedQBad = bounds.queue_area[0] * Math.max(0.2, tick / horizon);
+      const expectedQGood = bounds.queue_area[1] * Math.max(0.2, tick / horizon);
+      const pDelay = normLower(avgDelay, bounds.avg_delay[0], bounds.avg_delay[1]);
+      const pQueue = normLower(cumQueueArea, expectedQBad, expectedQGood);
+      const pComp = normHigher(compRate, bounds.completion_rate[0], bounds.completion_rate[1]);
+      const pFair = normLower(p95Wait, bounds.p95_wait[0], bounds.p95_wait[1]);
+
+      let baseReward = 0;
+      const hasEm = bounds.emergency_travel_time && bounds.emergency_travel_time[0] > 0;
+      let pEm = 0;
+      if (hasEm) {
+        const emTime = emergencyCompletedTick !== null ? (emergencyCompletedTick - emergencySpawnTick) : (horizon + 20);
+        pEm = normLower(emTime, bounds.emergency_travel_time[0], bounds.emergency_travel_time[1]);
+        baseReward = 0.25 * pDelay + 0.15 * pQueue + 0.15 * pComp + 0.15 * pFair + 0.30 * pEm;
+      } else {
+        baseReward = 0.35 * pDelay + 0.20 * pQueue + 0.25 * pComp + 0.20 * pFair;
+      }
+
+      const safetyMult = Math.max(0.5, 1.0 - Math.min(0.5, 0.05 * criticalEvents));
+      let reward = baseReward * safetyMult;
+      if (hasEm && emergencyCompletedTick === null && tick >= horizon) {
+        reward = Math.min(reward, 0.35);
+      }
+      reward = Math.max(0.0, Math.min(1.0, reward));
+
+      const rewardStr = reward.toFixed(3);
+      let grade = "🏆 OPTIMAL";
+      let gradeColor = "#4ade80";
+      if (reward < 0.35) {
+        grade = "❌ POOR";
+        gradeColor = "#ef4444";
+      } else if (reward < 0.60) {
+        grade = "⚠️ MEDIOCRE";
+        gradeColor = "#f59e0b";
+      } else if (reward < 0.80) {
+        grade = "✅ STRONG (GPT-Luna)";
+        gradeColor = "#38bdf8";
+      }
+      document.getElementById("mReward").innerHTML = `<span style="color:${gradeColor}">${rewardStr}</span> <span style="font-size:10px; font-weight:700; color:${gradeColor}; display:block;">${grade}</span>`;
+
+      document.getElementById("valDelay").innerText = pDelay.toFixed(2);
+      document.getElementById("valQueue").innerText = pQueue.toFixed(2);
+      document.getElementById("valComp").innerText = pComp.toFixed(2);
+      document.getElementById("valFair").innerText = (hasEm ? pEm : pFair).toFixed(2);
+
+      document.getElementById("barDelay").style.width = `${Math.round(pDelay * 100)}%`;
+      document.getElementById("barQueue").style.width = `${Math.round(pQueue * 100)}%`;
+      document.getElementById("barComp").style.width = `${Math.round(pComp * 100)}%`;
+      document.getElementById("barFair").style.width = `${Math.round((hasEm ? pEm : pFair) * 100)}%`;
+
+      // Update Phase labels
+      const fmtPhase = (inter) => `${inter.phase} (${inter.remaining}s)`;
+      document.getElementById("phaseI1").innerText = fmtPhase(intersections.I1);
+      document.getElementById("phaseI2").innerText = fmtPhase(intersections.I2);
+      document.getElementById("phaseI3").innerText = fmtPhase(intersections.I3);
+
+      const pColor = (p) => p === "ALL_RED" ? "var(--yellow)" : (p.includes("GREEN") ? "var(--green)" : "var(--red)");
+      document.getElementById("phaseI1").style.color = pColor(intersections.I1.phase);
+      document.getElementById("phaseI2").style.color = pColor(intersections.I2.phase);
+      document.getElementById("phaseI3").style.color = pColor(intersections.I3.phase);
+    }
+function render() {
+      const w = canvas.getBoundingClientRect().width;
+      const h = canvas.getBoundingClientRect().height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Draw Road Links
+      for (const [rid, road] of Object.entries(roads)) {
+        if (road.isExit && rid !== "XE3" && rid !== "XS2") continue;
+        ctx.beginPath();
+        ctx.moveTo(road.from[0], road.from[1]);
+        ctx.lineTo(road.to[0], road.to[1]);
+
+        // Highlight Bottleneck or Incident
+        const isBottleneck = rid === "R23";
+        const isIncident = rid === "R12" && incidentActive;
+
+        ctx.lineWidth = isBottleneck ? 22 : 30;
+        if (isIncident) {
+          ctx.strokeStyle = "rgba(245, 158, 11, 0.4)";
+        } else if (isBottleneck) {
+          ctx.strokeStyle = "rgba(239, 68, 68, 0.3)";
+        } else {
+          ctx.strokeStyle = "rgba(30, 41, 59, 0.9)";
+        }
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        // Dashed Lane Centerline
+        ctx.beginPath();
+        ctx.moveTo(road.from[0], road.from[1]);
+        ctx.lineTo(road.to[0], road.to[1]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = isIncident ? "#f59e0b" : "rgba(255, 255, 255, 0.15)";
+        ctx.setLineDash([6, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Road occupancy badge
+        const midX = (road.from[0] + road.to[0]) / 2;
+        const midY = (road.from[1] + road.to[1]) / 2;
+        ctx.fillStyle = isIncident ? "#f59e0b" : (road.queue.length >= road.cap ? "#ef4444" : "rgba(148, 163, 184, 0.8)");
+        ctx.font = "bold 10px monospace";
+        ctx.textAlign = "center";
+        const alertTag = isIncident ? " [INCIDENT -50%]" : (isBottleneck ? " [BN]" : "");
+        if (!road.isExit) ctx.fillText(`${rid} (${road.queue.length}/${road.cap})${alertTag}`, midX, midY - 14);
+      }
+
+      // Draw Signalized Intersections
+      for (const [iid, inter] of Object.entries(intersections)) {
+        // Halo
+        ctx.beginPath();
+        ctx.arc(inter.x, inter.y, 28, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = inter.phase === "ALL_RED" ? "var(--yellow)" : "rgba(56, 189, 248, 0.45)";
+        ctx.stroke();
+
+        const isEW = inter.phase === "EW_GREEN";
+        const isNS = inter.phase === "NS_GREEN";
+        const isYellow = inter.phase === "ALL_RED";
+
+        // EW Signal Lights
+        ctx.beginPath();
+        ctx.arc(inter.x - 16, inter.y, 5, 0, Math.PI * 2);
+        ctx.arc(inter.x + 16, inter.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = isYellow ? "#f59e0b" : (isEW ? "#22c55e" : "#ef4444");
+        ctx.fill();
+
+        // NS Signal Lights
+        ctx.beginPath();
+        ctx.arc(inter.x, inter.y - 16, 5, 0, Math.PI * 2);
+        ctx.arc(inter.x, inter.y + 16, 5, 0, Math.PI * 2);
+        ctx.fillStyle = isYellow ? "#f59e0b" : (isNS ? "#22c55e" : "#ef4444");
+        ctx.fill();
+
+        // Label
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(iid, inter.x, inter.y);
+      }
+
+      // Hospital Exit Marker
+      ctx.beginPath();
+      ctx.arc(1190, 310, 22, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(239, 68, 68, 0.15)";
+      ctx.fill();
+      ctx.strokeStyle = "#ef4444";
+      ctx.stroke();
+      ctx.fillStyle = "#ef4444";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("🏥 HOSPITAL", 1190, 275);
+
+      // Draw Vehicles (Regular Cars & Priority Ambulance)
+      const now = Date.now();
+      const strobe = (Math.sin(now / 120) + 1) / 2; // Rapid strobe effect
+
+      for (const v of vehicles) {
+        const road = roads[v.roadId];
+        let vx, vy;
+
+        if (v.isQueued) {
+          const qIdx = road.queue.indexOf(v);
+          const stopDist = Math.max(0.18, 0.85 - (qIdx * 0.08));
+          vx = road.from[0] + (road.to[0] - road.from[0]) * stopDist;
+          vy = road.from[1] + (road.to[1] - road.from[1]) * stopDist;
+        } else {
+          vx = road.from[0] + (road.to[0] - road.from[0]) * v.progress;
+          vy = road.from[1] + (road.to[1] - road.from[1]) * v.progress;
+        }
+
+        if (v.isEmergency) {
+          // --- ULTRA-PROMINENT AMBULANCE RENDERING ---
+          // 1. Expanding translucent emergency siren ring
+          ctx.beginPath();
+          ctx.arc(vx, vy, 18 + strobe * 8, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(239, 68, 68, ${0.2 + strobe * 0.25})`;
+          ctx.fill();
+
+          // 2. Ambulance Body (Larger rounded rectangle / capsule)
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(vx, vy, 9.5, 0, Math.PI * 2);
+          ctx.fillStyle = strobe > 0.5 ? "#ef4444" : "#ffffff"; // Alternating red/white flashing
+          ctx.shadowColor = "#ef4444";
+          ctx.shadowBlur = 18;
+          ctx.fill();
+          ctx.restore();
+
+          // 3. Emergency Cross Symbol in center
+          ctx.fillStyle = strobe > 0.5 ? "#ffffff" : "#ef4444";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("✚", vx, vy);
+
+          // 4. Floating Header Tag
+          ctx.fillStyle = "#fca5a5";
+          ctx.font = "bold 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("🚨 AMBULANCE", vx, vy - 18);
+        } else {
+          // Regular passenger car
+          ctx.beginPath();
+          ctx.arc(vx, vy, 5, 0, Math.PI * 2);
+          ctx.fillStyle = "#38bdf8";
+          ctx.shadowColor = "#38bdf8";
+          ctx.shadowBlur = 4;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+
+      // Canvas Interactive Click to Toggle Intersection Phase
+      canvas.onclick = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        for (const [iid, inter] of Object.entries(intersections)) {
+          const dist = Math.hypot(mx - inter.x, my - inter.y);
+          if (dist < 32) {
+            inter.phase = inter.phase === "EW_GREEN" ? "NS_GREEN" : "EW_GREEN";
+            inter.remaining = cycleDuration;
+            addLog(`🕹️ <b>[Manual Override]</b> Switched ${iid} to <b>${inter.phase}</b>.`);
+            updateUI();
+            break;
+          }
+        }
+      };
+    }
+
+    // Animation Loop
+    function loop(time) {
+      if (!lastTime) lastTime = time;
+      const dt = (time - lastTime) / 1000;
+      lastTime = time;
+
+      if (isPlaying) {
+        tickAccumulator += dt * simSpeed;
+        if (tickAccumulator >= 0.4) {
+          stepSim();
+          tickAccumulator = 0;
+        }
+      }
+
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    // --- Browser Control Handlers ---
+    function onScenarioChange(scen) {
+      currentTask = scen;
+      const meta = taskMeta[scen];
+      const badge = document.getElementById("diffBadge");
+      badge.innerText = meta.diff;
+      badge.className = `badge ${meta.label}`;
+      if (currentMode === "agent") {
+        replayLogSteps = [];
+        replaySchedule = {};
+        document.getElementById("playBtn").innerText = "▶ Run Agent";
+        initLiveAgentSession();
+      } else if (currentMode === "gpt_luna_replay") {
+        const traj = EMBEDDED_TRAJECTORIES[scen] || EMBEDDED_TRAJECTORIES.light_flow;
+        replayLogSteps = traj;
+        replaySchedule = compileReplaySchedule(traj);
+        addLog(`📜 Switched scenario to <b>${scen}</b>: loaded GPT-Luna trajectory (${traj.length} steps).`);
+      }
+      resetSim();
+    }
+
+    function onSeedChange(s) {
+      currentSeed = parseInt(s) || 0;
+      if (currentMode === "agent") {
+        replayLogSteps = [];
+        replaySchedule = {};
+        document.getElementById("playBtn").innerText = "▶ Run Agent";
+        initLiveAgentSession();
+      }
+      resetSim();
+    }
+
+    function randomizeSeed() {
+      const rnd = Math.floor(Math.random() * 500);
+      document.getElementById("seedInput").value = rnd;
+      onSeedChange(rnd);
+    }
+
+    function onModeChange(m) {
+      currentMode = m;
+      document.getElementById("modeDescText").innerHTML = modeDescriptions[m] || "";
+      const reasonCard = document.getElementById("reasoningCard");
+      const btnSyncLive = document.getElementById("btnSyncLive");
+      if (m === "agent") {
+        if (reasonCard) reasonCard.style.display = "block";
+        if (btnSyncLive) {
+          btnSyncLive.style.display = "inline-block";
+          btnSyncLive.innerText = "⚡ Run Agent (Backend)";
+        }
+        document.getElementById("playBtn").innerText = isPlaying ? "⏸ Pause" : (replayLogSteps && replayLogSteps.length > 0 ? "▶ Play Replay" : "▶ Run Agent");
+        initLiveAgentSession();
+      } else {
+        if (reasonCard) reasonCard.style.display = "none";
+        if (btnSyncLive) btnSyncLive.style.display = "none";
+        setThinkingUI(false);
+        isLiveAgentRunning = false;
+        if (liveAgentPollInterval) { clearInterval(liveAgentPollInterval); liveAgentPollInterval = null; }
+        document.getElementById("playBtn").innerText = isPlaying ? "⏸ Pause" : "▶ Play";
+        if (m === "custom_log") {
+          document.getElementById("fileInput").click();
+        } else if (m === "gpt_luna_replay") {
+          loadPreloadedLunaRun();
+        } else {
+          addLog(`🎯 Switched mode to <b>${m === "oracle" ? "Coordinated Oracle" : (m === "noop" ? "No-Op Fixed Timer" : "Manual Interactive")}</b>.`);
+          resetSim();
+        }
+      }
+    }
+
+    function setCycleDuration(d) {
+      cycleDuration = parseInt(d);
+      document.getElementById("cycleVal").innerText = `${cycleDuration} ticks`;
+      addLog(`⚙️ Configured green duration: <b>${cycleDuration} ticks</b>.`);
+    }
+
+    function togglePlay() {
+      if (currentMode === "agent") {
+        if (isLiveAgentRunning) return;
+        if (!replayLogSteps || replayLogSteps.length === 0) {
+          startFullLiveAgentRun();
+          return;
+        }
+        isPlaying = !isPlaying;
+        document.getElementById("playBtn").innerText = isPlaying ? "⏸ Pause" : "▶ Play Replay";
+        return;
+      }
+      isPlaying = !isPlaying;
+      document.getElementById("playBtn").innerText = isPlaying ? "⏸ Pause" : "▶ Play";
+    }
+
+    function stepForward() {
+      if (currentMode === "agent") {
+        if (isLiveAgentRunning) return;
+        if (!replayLogSteps || replayLogSteps.length === 0) {
+          startFullLiveAgentRun();
+          return;
+        }
+      }
+      stepSim();
+    }
+
+    function setSpeed(s) {
+      simSpeed = s;
+      ["spd1", "spd2", "spd5", "spd10"].forEach(id => document.getElementById(id).classList.remove("active"));
+      document.getElementById(`spd${s}`).classList.add("active");
+    }
+
+    function onSeek(val) {
+      const targetTick = parseInt(val);
+      if (targetTick < tick) resetSim();
+      while (tick < targetTick && tick < horizon) stepSim();
+    }
+
+    // Instant Emergency Ambulance Injection
+    function injectAmbulance() {
+      const veh = {
+        id: `AMBULANCE_${Math.floor(Math.random() * 900 + 100)}`,
+        roadId: "W1",
+        route: ["W1", "R12", "R23", "XE3"],
+        routeIdx: 0,
+        progress: 0,
+        speed: 0.85,
+        isQueued: false,
+        isEmergency: true,
+        waitTicks: 0,
+        spawnTick: tick,
+        completedTick: null,
+      };
+      allVehicles.push(veh);
+      vehicles.unshift(veh);
+      roads.W1.queue.unshift(veh);
+      addLog(`🚨 <b style="color:#ef4444;">DISPATCHED EMERGENCY AMBULANCE (${veh.id})</b> on W1 heading for Hospital!`);
+      updateUI();
+    }
+
+    function triggerIncident() {
+      incidentActive = !incidentActive;
+      roads.R12.cap = incidentActive ? 3 : 6;
+      addLog(incidentActive ? "💥 <b>INCIDENT TRIGGERED:</b> R12 capacity reduced by 50%!" : "✅ <b>INCIDENT CLEARED:</b> R12 capacity restored to 6.");
+    }
+
+    function clearLogs() {
+      document.getElementById("logStream").innerHTML = "";
+    }
+
+    function addLog(msg) {
+      const stream = document.getElementById("logStream");
+      const div = document.createElement("div");
+      div.className = "log-entry";
+      div.innerHTML = `<span class="log-step">[T${tick}]</span> ${msg}`;
+      stream.prepend(div);
+    }
+
+    // Preloaded GPT-Luna Evaluation Replay Data
+    function loadPreloadedLunaRun() {
+      const traj = EMBEDDED_TRAJECTORIES[currentTask] || EMBEDDED_TRAJECTORIES.light_flow;
+      replayLogSteps = traj;
+      replaySchedule = compileReplaySchedule(traj);
+      addLog(`📜 Loaded pre-recorded <b>gpt-6-luna</b> evaluation trajectory for <b>${currentTask}</b> (${traj.length} steps).`);
+      resetSim();
+    }
+
+    // Custom File Select
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const lines = event.target.result.trim().split("\n");
+        replayLogSteps = [];
+        for (const line of lines) {
+          try {
+            const d = JSON.parse(line);
+            if (d.parsed_actions) replayLogSteps.push(d.parsed_actions);
+          } catch (err) { }
+        }
+        replaySchedule = compileReplaySchedule(replayLogSteps);
+        addLog(`📂 Successfully loaded <b>${file.name}</b> (${replayLogSteps.length} model steps).`);
+        resetSim();
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // Dynamic Live Agent Backend Controller (Runs full episode & auto-replays logs)
+    // =========================================================================
+    let liveAgentModelName = "Active Agent (.env)";
+    let isLiveAgentRunning = false;
+    let liveAgentPollInterval = null;
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function setThinkingUI(isThinking, msg) {
+      const ind = document.getElementById("liveThinkingIndicator");
+      const txt = document.getElementById("thinkingText");
+      const playBtn = document.getElementById("playBtn");
+      if (isThinking) {
+        if (ind) ind.style.display = "flex";
+        if (txt) txt.innerText = msg || `⚡ ${liveAgentModelName} running full episode in backend...`;
+        if (currentMode === "agent" && playBtn) {
+          playBtn.innerText = "⏳ Running in Backend...";
+          playBtn.style.opacity = "0.75";
+        }
+      } else {
+        if (ind) ind.style.display = "none";
+        if (currentMode === "agent" && playBtn) {
+          playBtn.innerText = isPlaying ? "⏸ Pause" : (replayLogSteps && replayLogSteps.length > 0 ? "▶ Play Replay" : "▶ Run Agent");
+          playBtn.style.opacity = "1";
+        }
+      }
+    }
+
+    async function initLiveAgentSession() {
+      addLog(`🔄 Inspecting backend agent environment from <b>.env</b>...`);
+      try {
+        const res = await fetch("http://127.0.0.1:8000/api/env");
+        const data = await res.json();
+        if (data.ok) {
+          liveAgentModelName = data.model || "Dynamic Agent";
+          const tagBadge = document.getElementById("modelTagBadge");
+          if (tagBadge) tagBadge.innerText = liveAgentModelName;
+          document.getElementById("modeDescText").innerHTML = `🧠 <b>Live Agent Mode:</b> Configured for <b>${liveAgentModelName}</b> from <code>.env</code>. Click <b>▶ Run Agent</b> to run backend loop and auto-replay. Logs saved to <code>agent_runs/</code>.`;
+          const rContent = document.getElementById("reasoningContent");
+          if (rContent) {
+            rContent.innerHTML = `
+              <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:4px;">Connected to ${escapeHtml(liveAgentModelName)}</div>
+              <div style="font-size:11px; color:#cbd5e1; line-height:1.6;">
+                <b>Scenario:</b> ${currentTask} (Seed: ${currentSeed})<br>
+                <b>Execution:</b> Runs complete episode loop in the backend.<br>
+                <b>Storage:</b> Logs dumped strictly to <code>agent_runs/</code> (Luna logs untouched).<br>
+                Click <b>▶ Run Agent</b> to start!
+              </div>
+            `;
+          }
+          addLog(`⚡ Connected to live model: <b>${liveAgentModelName}</b>. Ready to run full episode in backend.`);
+        }
+      } catch (err) {
+        addLog(`⚠️ Sandbox server unreachable at http://127.0.0.1:8000. Start it with <code>python -m sandbox.server</code>.`);
+        document.getElementById("modeDescText").innerHTML = `🧠 <b>Live Agent Mode:</b> Local sandbox server offline. Start <code>python -m sandbox.server</code>.`;
+      }
+    }
+
+    async function startFullLiveAgentRun() {
+      if (isLiveAgentRunning) return;
+      isLiveAgentRunning = true;
+      isPlaying = false;
+
+      // Clear previous replay state for a clean run
+      replayLogSteps = [];
+      replaySchedule = {};
+      resetSim();
+
+      const playBtn = document.getElementById("playBtn");
+      if (playBtn) {
+        playBtn.innerText = "⏳ Running in Backend...";
+        playBtn.disabled = true;
+      }
+      const syncBtn = document.getElementById("btnSyncLive");
+      if (syncBtn) syncBtn.disabled = true;
+
+      setThinkingUI(true, `⚡ Running ${liveAgentModelName} full episode in backend... Logs saving to agent_runs/`);
+      addLog(`🚀 <b>[Backend Run]</b> Starting complete episode loop for <b>${currentTask}</b> (Seed: ${currentSeed}) with <b>${liveAgentModelName}</b>...`);
+
+      const rContent = document.getElementById("reasoningContent");
+      if (rContent) {
+        rContent.innerHTML = `
+          <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:6px;">🚀 Running Full Episode in Backend</div>
+          <div style="font-size:11px; color:#cbd5e1; line-height:1.6;">
+            <b>Model:</b> <span style="color:#38bdf8;">${escapeHtml(liveAgentModelName)}</span><br>
+            <b>Scenario:</b> ${currentTask} (Seed: ${currentSeed})<br>
+            <b>Log Target:</b> <code>agent_runs/</code><br>
+            <div style="margin-top:6px; color:#94a3b8;">
+              Executing the complete loop in the background. As soon as logs are generated, they will automatically play here!
+            </div>
+          </div>
+        `;
+      }
+
+      try {
+        const res = await fetch("http://127.0.0.1:8000/api/live_agent_run_full", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task_id: currentTask, seed: currentSeed })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          isLiveAgentRunning = false;
+          setThinkingUI(false);
+          if (playBtn) { playBtn.innerText = "▶ Run Agent"; playBtn.disabled = false; }
+          if (syncBtn) syncBtn.disabled = false;
+          addLog(`❌ <b style="color:#ef4444;">Failed to start run:</b> ${data.error || "Unknown server error"}`);
+          if (rContent) rContent.innerHTML = `<span style="color:#ef4444; font-weight:700;">Start Error:</span> ${escapeHtml(data.error || "Could not launch backend run")}`;
+          return;
+        }
+
+        if (liveAgentPollInterval) clearInterval(liveAgentPollInterval);
+        liveAgentPollInterval = setInterval(pollLiveAgentStatus, 800);
+      } catch (err) {
+        isLiveAgentRunning = false;
+        setThinkingUI(false);
+        if (playBtn) { playBtn.innerText = "▶ Run Agent"; playBtn.disabled = false; }
+        if (syncBtn) syncBtn.disabled = false;
+        addLog(`⚠️ <b style="color:#ef4444;">Network Error:</b> Could not reach backend server at http://127.0.0.1:8000.`);
+        if (rContent) rContent.innerHTML = `<span style="color:#ef4444;">Backend server offline. Start with <code>python -m sandbox.server</code>.</span>`;
+      }
+    }
+
+    async function pollLiveAgentStatus() {
+      try {
+        const res = await fetch("http://127.0.0.1:8000/api/live_agent_status");
+        const data = await res.json();
+        if (!data.ok) return;
+
+        const playBtn = document.getElementById("playBtn");
+        const syncBtn = document.getElementById("btnSyncLive");
+        const rContent = document.getElementById("reasoningContent");
+
+        if (data.status === "running") {
+          const txt = `⚡ ${data.model || liveAgentModelName} running in backend: Step ${data.step} | Tick ${data.tick}/${data.horizon} (${data.elapsed_seconds}s)`;
+          setThinkingUI(true, txt);
+          if (rContent) {
+            rContent.innerHTML = `
+              <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:6px;">⚡ Episode in Progress in Backend...</div>
+              <div style="font-size:11px; color:#cbd5e1; line-height:1.6;">
+                <b>Model:</b> <span style="color:#38bdf8;">${escapeHtml(data.model || liveAgentModelName)}</span><br>
+                <b>Scenario:</b> ${escapeHtml(data.task_id)} (Seed: ${data.seed})<br>
+                <b>Progress:</b> Step ${data.step} / ~40 (Sim Tick: ${data.tick} / ${data.horizon})<br>
+                <b>Elapsed Time:</b> ${data.elapsed_seconds}s<br>
+                <b>Status:</b> <span style="color:#94a3b8;">${escapeHtml(data.message || "Executing...")}</span>
+              </div>
+            `;
+          }
+        } else if (data.status === "error") {
+          if (liveAgentPollInterval) { clearInterval(liveAgentPollInterval); liveAgentPollInterval = null; }
+          isLiveAgentRunning = false;
+          setThinkingUI(false);
+          if (playBtn) { playBtn.innerText = "▶ Run Agent"; playBtn.disabled = false; }
+          if (syncBtn) syncBtn.disabled = false;
+
+          const errMsg = data.error || data.message || "Model execution failed";
+          addLog(`❌ <b style="color:#ef4444;">Live Agent Run Error:</b> ${escapeHtml(errMsg)}`);
+          if (rContent) {
+            rContent.innerHTML = `
+              <div style="font-size:12px; font-weight:700; color:#ef4444; margin-bottom:6px;">❌ Backend Run Failed</div>
+              <div style="font-size:11px; color:#fca5a5; line-height:1.5;">${escapeHtml(errMsg)}</div>
+              <div style="margin-top:6px; font-size:10px; color:#94a3b8;">Check API key / quota in <code>.env</code> or server logs.</div>
+            `;
+          }
+        } else if (data.status === "completed") {
+          if (liveAgentPollInterval) { clearInterval(liveAgentPollInterval); liveAgentPollInterval = null; }
+          isLiveAgentRunning = false;
+          setThinkingUI(false);
+          if (playBtn) playBtn.disabled = false;
+          if (syncBtn) syncBtn.disabled = false;
+
+          const steps = data.steps || [];
+          const summary = data.summary || {};
+          const score = summary.reward ? summary.reward.total : 1.0;
+
+          replayLogSteps = steps;
+          replaySchedule = compileReplaySchedule(steps);
+          resetSim();
+
+          addLog(`🏆 <b style="color:#4ade80;">Backend Run Complete!</b> Logged ${steps.length} steps to <code>agent_runs/${data.run_id}/</code>.`);
+          addLog(`📊 Final Score: <b>${score.toFixed(4)}</b> (${summary.duration_seconds || data.elapsed_seconds}s). <b>Auto-playing replay now!</b>`);
+
+          if (rContent) {
+            rContent.innerHTML = `
+              <div style="font-size:12px; font-weight:700; color:#4ade80; margin-bottom:6px;">🏆 Episode Completed in Backend!</div>
+              <div style="font-size:11px; color:#cbd5e1; line-height:1.6;">
+                <b>Model:</b> <span style="color:#38bdf8;">${escapeHtml(data.model || liveAgentModelName)}</span><br>
+                <b>Run Folder:</b> <code>agent_runs/${escapeHtml(data.run_id)}</code><br>
+                <b>Duration:</b> ${data.elapsed_seconds}s (${data.step} model steps)<br>
+                <b>Final Benchmark Score:</b> <span style="color:${score >= 0.7 ? '#4ade80' : (score >= 0.4 ? '#f59e0b' : '#ef4444')}; font-weight:700;">${score.toFixed(4)}</span><br>
+                <b>Vehicles Completed:</b> ${summary.raw_metrics?.completed_vehicles ?? "N/A"}<br>
+                <b>Max Delay:</b> ${summary.raw_metrics?.max_wait_ticks ?? "N/A"} ticks
+              </div>
+              <div style="margin-top:8px; font-size:11px; color:#38bdf8; font-weight:600;">
+                ▶ Automatically playing back trajectory on canvas...
+              </div>
+            `;
+          }
+
+          // Automatically start smooth playback of the newly generated run
+          isPlaying = true;
+          if (playBtn) playBtn.innerText = "⏸ Pause";
+        }
+      } catch (err) {
+        // network polling error
+      }
+    }
+
+    function updateTelemetryFromServer(reward, metrics) {
+      if (!reward) { updateUI(); return; }
+      document.getElementById("clockText").innerText = `Tick: ${tick} / ${horizon}`;
+      document.getElementById("tickProgress").innerText = `${tick} / ${horizon}`;
+      document.getElementById("timeSlider").value = tick;
+      if (metrics) {
+        const queuedEl = document.getElementById("mQueued");
+        if (queuedEl && metrics.total_queued !== undefined) queuedEl.innerText = metrics.total_queued;
+      }
+      const score = reward.total !== undefined ? reward.total : 0;
+      const mR = document.getElementById("mReward");
+      if (mR) {
+        mR.innerText = score.toFixed(3);
+        mR.style.color = score >= 0.70 ? "#4ade80" : (score >= 0.40 ? "#f59e0b" : "#ef4444");
+      }
+
+      if (reward.components) {
+        const c = reward.components;
+        if (c.delay !== undefined) {
+          document.getElementById("barDelay").style.width = `${Math.round(c.delay * 100)}%`;
+          document.getElementById("valDelay").innerText = c.delay.toFixed(2);
+        }
+        if (c.queue !== undefined) {
+          document.getElementById("barQueue").style.width = `${Math.round(c.queue * 100)}%`;
+          document.getElementById("valQueue").innerText = c.queue.toFixed(2);
+        }
+        if (c.completion !== undefined) {
+          document.getElementById("barComp").style.width = `${Math.round(c.completion * 100)}%`;
+          document.getElementById("valComp").innerText = c.completion.toFixed(2);
+        }
+        if (c.fairness !== undefined) {
+          document.getElementById("barFair").style.width = `${Math.round(c.fairness * 100)}%`;
+          document.getElementById("valFair").innerText = c.fairness.toFixed(2);
+        }
+      }
+    }
+
+    // Initial Start: gpt_luna_replay is preloaded default
+    if (currentMode === "agent") {
+      initLiveAgentSession();
+    } else {
+      resetSim();
+    }
+  </script>
+</body>
+
+</html>
